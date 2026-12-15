@@ -119,6 +119,28 @@ def main() -> None:
     help="overwrite existing files without confirming"
   )
 
+  sign = parser.add_argument_group("real signing (macOS only)")
+  sign.add_argument(
+    "--sign-identity", metavar="identity",
+    help="real-sign with this codesign identity (e.g. a paid "
+         "\"Apple Development: ...\" cert) for stock sideloading instead of "
+         "fakesigning for trollstore/jailbreak"
+  )
+  sign.add_argument(
+    "-P", "--provision", metavar="profile",
+    help="provisioning profile (.mobileprovision) to embed; its entitlements "
+         "are used for signing unless --signing-entitlements is given"
+  )
+  sign.add_argument(
+    "--signing-entitlements", metavar="plist",
+    help="explicit entitlements plist to sign the app with "
+         "(overrides the profile's entitlements)"
+  )
+  sign.add_argument(
+    "--keychain", metavar="keychain",
+    help="keychain to search for --sign-identity"
+  )
+
   parser.add_argument(
     "--version", action="version", version="cyan v1.4.4"
   )

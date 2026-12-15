@@ -1,5 +1,9 @@
 import os
+import sys
 import shutil
+import tempfile
+import plistlib
+import subprocess
 from glob import glob
 from uuid import uuid4
 from typing import Optional, Literal
@@ -241,4 +245,100 @@ class AppBundle:
       ext_bundle.executable.sign_with_entitlements(ent_path)
 
     print(f"[*] injected into extension: {appex_name}")
+
+  def codesign_all(
+    self,
+    identity: str,
+    profile: Optional[str] = None,
+    entitlements: Optional[str] = None,
+    keychain: Optional[str] = None
+  ) -> None:
+    if sys.platform != "darwin":
+      sys.exit("[!] --sign-identity requires macOS (codesign is Apple-only)")
+
+    # embed the provisioning profile
+    if profile is not None:
+      shutil.copy2(profile, f"{self.path}/embedded.mobileprovision")
+      print("[*] embedded provisioning profile")
+
+    # strip intermediate entitlement files so they aren't sealed into the bundle
+    for stray in ("cyan.entitlements", "cyan-signing.entitlements"):
+      p = f"{self.path}/{stray}"
+      if os.path.isfile(p):
+        os.remove(p)
+
+    # resolve entitlements: explicit file, otherwise extracted from the profile
+    ent = entitlements
+    tmp_ent: Optional[str] = None
+    if ent is None and profile is not None:
+      tmp_ent = self._entitlements_from_profile(profile)
+      ent = tmp_ent
+
+    if ent is None:
+      print("[?] no entitlements (no --signing-entitlements and none in profile)")
+
+    base = ["codesign", "--force", "--timestamp=none"]
+    if keychain is not None:
+      base += ["--keychain", keychain]
+
+    # sign every nested Mach-O deepest-first, then the app bundle last
+    nested = sorted(
+      set(self.get_executables()),
+      key=lambda p: p.count("/"),
+      reverse=True
+    )
+
+    signed = 0
+    for item in nested:
+      if subprocess.run(
+        base + ["--sign", identity, item],
+        capture_output=True
+      ).returncode == 0:
+        signed += 1
+      else:
+        print(f"[!] failed to sign {os.path.basename(item)}")
+
+    cmd = list(base) + ["--sign", identity]
+    if ent is not None:
+      cmd += ["--entitlements", ent]
+    cmd.append(self.path)
+
+    if subprocess.run(cmd, capture_output=True).returncode != 0:
+      sys.exit("[!] failed to sign the app bundle")
+
+    if tmp_ent is not None and os.path.isfile(tmp_ent):
+      os.remove(tmp_ent)
+
+    print(f"[*] real-signed \033[96m{signed + 1}\033[0m item(s) as \"{identity}\"")
+
+    verify = subprocess.run(
+      ["codesign", "--verify", "--deep", "--strict", self.path],
+      capture_output=True, text=True
+    )
+    if verify.returncode == 0:
+      print("[*] signature verified")
+    else:
+      print(f"[!] signature verification warning:\n{verify.stderr.strip()}")
+
+  def _entitlements_from_profile(self, profile: str) -> Optional[str]:
+    proc = subprocess.run(
+      ["security", "cms", "-D", "-i", profile],
+      capture_output=True
+    )
+    if proc.returncode != 0:
+      print("[!] couldn't decode provisioning profile for entitlements")
+      return None
+
+    try:
+      ent = plistlib.loads(proc.stdout)["Entitlements"]
+    except Exception:
+      print("[!] provisioning profile has no Entitlements dict")
+      return None
+
+    # write OUTSIDE the bundle so removing it later can't break the code seal
+    fd, out = tempfile.mkstemp(suffix=".entitlements")
+    with os.fdopen(fd, "wb") as f:
+      plistlib.dump(ent, f)
+
+    return out
 

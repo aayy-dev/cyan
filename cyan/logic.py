@@ -88,10 +88,27 @@ def main(parser: ArgumentParser) -> None:
       app.remove_watch_apps()
     if args.enable_documents:
       app.plist.enable_documents()
-    if args.fakesign:
+    if args.fakesign and args.sign_identity is None:
       app.fakesign_all()
     if args.thin:
       app.thin_all()
+
+    # real signing supersedes fakesign and must run last (after thinning)
+    if args.sign_identity is not None:
+      if args.fakesign:
+        print("[?] --sign-identity set; skipping fakesign")
+      if args.provision is not None and not os.path.isfile(args.provision):
+        sys.exit(f"[!] provisioning profile not found: {args.provision}")
+      if (
+          args.signing_entitlements is not None
+          and not os.path.isfile(args.signing_entitlements)
+      ):
+        sys.exit(f"[!] entitlements not found: {args.signing_entitlements}")
+
+      app.codesign_all(
+        args.sign_identity, args.provision,
+        args.signing_entitlements, args.keychain
+      )
 
     # create subdirectories if necessary
     if "/" in args.o:
