@@ -214,21 +214,28 @@ def make_ipa(tmpdir: str, output: str, level: int) -> None:
     except FileNotFoundError:
       pass
 
-    # don't zip hidden files to fix an installd error sometimes
-    # thanks a lot eevee 😭
+    # exclude only macOS junk (.DS_Store and ._* AppleDouble) that breaks
+    # installd. a broad "*/.*" also drops legit dot-prefixed resources that
+    # codesign has already sealed (e.g. Filza's .../fish/completions/..fish),
+    # which corrupts the signature. thanks a lot eevee 😭
     subprocess.run(
-      ["zip", f"-{level}", "-r", output, "Payload", "-x", "*/.*"],
+      ["zip", f"-{level}", "-r", output, "Payload",
+       "-x", "*/.DS_Store", "*/._*"],
       stdout=subprocess.DEVNULL
     )
   else:
     with zipfile.ZipFile(
         output, "w", zipfile.ZIP_DEFLATED, compresslevel=level
     ) as zf:
-      for f in iglob("Payload/**", recursive=True):
-        try:
-          zf.write(f)
-        except ValueError:
-          weird += 1
+      # os.walk (not glob) so hidden files are included; skip only macOS junk
+      for root, _, files in os.walk("Payload"):
+        for name in files:
+          if name == ".DS_Store" or name.startswith("._"):
+            continue
+          try:
+            zf.write(os.path.join(root, name))
+          except ValueError:
+            weird += 1
 
   if weird != 0:
     print(f"[?] was unable to zip {weird} file(s) due to timestamps")
