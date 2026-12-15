@@ -21,6 +21,31 @@ you can open an issue to request a feature :D !! also see my [recommended flags]
 - add custom entitlements to the main executable
 - thin all binaries to arm64, it can LARGELY reduce app size sometimes!
 - remove all app extensions (or just encrypted ones!)
+- inject dylibs into `@executable_path` instead of `Frameworks` (`-p`)
+- also inject dylibs into every app extension (`-a`)
+- limit common-dependency auto-injection to CydiaSubstrate only (`-j`)
+- force Liquid Glass / iOS 26 build target + SDK metadata (`-gl`)
+- **real codesigning** with a paid Apple certificate for stock sideloading (`--sign-identity`)
+
+## this combined fork
+
+upstream cyan only fakesigns, so its install targets are trollstore/jailbreak.
+this fork curates the genuinely-general improvements from the active forks into
+isolated commits on top of upstream `main`, and adds a **real-signing** path so
+one tool covers both worlds:
+
+- **default (fakesign)** → trollstore / jailbreak
+- **`--sign-identity "Apple Development: ..."` (+ `-P profile.mobileprovision`)** → normal sideload on a stock device with an Apple developer account (macOS only — `codesign` is Apple-only)
+
+entitlements are taken from `--signing-entitlements` if given, otherwise
+extracted from the embedded provisioning profile. every nested Mach-O is signed
+deepest-first, then the app bundle, then verified with `codesign --verify --deep --strict`.
+
+picked changes (feature only; version bumps / wiki-URL rewrites dropped):
+
+- [b1atant/blunt-rw](https://github.com/b1atant/blunt-rw): `-p`, `-a`, plist DOCTYPE + error-message fixes
+- [SpotCompiled/pyzule-rw](https://github.com/SpotCompiled/pyzule-rw): single-rpath de-dup, `-gl`/`--ios26`
+- [yodaluca23/pyzule-rw](https://github.com/yodaluca23/pyzule-rw): `-j`/`--substrate-only` (placement corrected to run before injection)
 
 ## install instructions
 
