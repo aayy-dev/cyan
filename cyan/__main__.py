@@ -118,6 +118,12 @@ def main() -> None:
     "--overwrite", action="store_true",
     help="overwrite existing files without confirming"
   )
+  parser.add_argument(
+    "--no-sign", action="store_true",
+    help="inject only; skip ALL signing (including the inject-time ad-hoc "
+         "re-sign). output is unsigned and must be signed by another tool "
+         "before it will install. overrides -s/--sign-identity"
+  )
 
   sign = parser.add_argument_group("real signing (macOS only)")
   sign.add_argument(

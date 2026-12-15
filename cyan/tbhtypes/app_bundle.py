@@ -188,10 +188,11 @@ class AppBundle:
     tweaks: dict[str, str],
     tmpdir: str,
     inject_to_path: bool,
-    inject_all: bool
+    inject_all: bool,
+    no_sign: bool = False
   ) -> None:
     # always inject into the main binary first (default behavior)
-    self.executable.inject(tweaks, tmpdir, inject_to_path)
+    self.executable.inject(tweaks, tmpdir, inject_to_path, no_sign)
 
     if not inject_all:
       return
@@ -202,13 +203,14 @@ class AppBundle:
       return
 
     for appex_path in appex_list:
-      self._inject_into_extension(appex_path, tweaks, inject_to_path)
+      self._inject_into_extension(appex_path, tweaks, inject_to_path, no_sign)
 
   def _inject_into_extension(
     self,
     appex_path: str,
     tweaks: dict[str, str],
-    inject_to_path: bool
+    inject_to_path: bool,
+    no_sign: bool = False
   ) -> None:
     appex_name = os.path.basename(appex_path)
 
@@ -241,7 +243,7 @@ class AppBundle:
     if ext_bundle.executable.inj is not None:
       ext_bundle.executable.inj.write(ext_bundle.executable.path)
 
-    if has_entitlements:
+    if has_entitlements and not no_sign:
       ext_bundle.executable.sign_with_entitlements(ent_path)
 
     print(f"[*] injected into extension: {appex_name}")

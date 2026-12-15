@@ -62,7 +62,7 @@ def main(parser: ArgumentParser) -> None:
 
     if args.f is not None:
       app.inject_all_extensions(
-        args.f, tmpdir, args.inject_to_path, args.inject_all
+        args.f, tmpdir, args.inject_to_path, args.inject_all, args.no_sign
       )
     if args.n is not None:
       app.plist.change_name(args.n)
@@ -88,13 +88,15 @@ def main(parser: ArgumentParser) -> None:
       app.remove_watch_apps()
     if args.enable_documents:
       app.plist.enable_documents()
-    if args.fakesign and args.sign_identity is None:
+    if args.no_sign and (args.fakesign or args.sign_identity is not None):
+      print("[?] --no-sign overrides --fakesign/--sign-identity")
+    if args.fakesign and args.sign_identity is None and not args.no_sign:
       app.fakesign_all()
     if args.thin:
       app.thin_all()
 
     # real signing supersedes fakesign and must run last (after thinning)
-    if args.sign_identity is not None:
+    if args.sign_identity is not None and not args.no_sign:
       if args.fakesign:
         print("[?] --sign-identity set; skipping fakesign")
       if args.provision is not None and not os.path.isfile(args.provision):

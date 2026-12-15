@@ -25,7 +25,8 @@ class MainExecutable(Executable):
       self.inj_func = self.lief_inject
 
   def inject(
-      self, tweaks: dict[str, str], tmpdir: str, inject_to_path: bool = False
+      self, tweaks: dict[str, str], tmpdir: str,
+      inject_to_path: bool = False, no_sign: bool = False
   ) -> None:
     ENT_PATH = f"{self.bundle_path}/cyan.entitlements"
     PLUGINS_DIR = f"{self.bundle_path}/PlugIns"
@@ -131,9 +132,11 @@ class MainExecutable(Executable):
     if self.inj is not None:  # type: ignore
       self.inj.write(self.path)  # type: ignore
 
-    if has_entitlements:
+    if has_entitlements and not no_sign:
       self.sign_with_entitlements(ENT_PATH)
       print("[*] restored entitlements")
+    elif no_sign:
+      print("[?] --no-sign: left main binary unsigned (sign it elsewhere)")
 
   def write_entitlements(self, output: str) -> bool:
     with open(output, "wb") as entf:
