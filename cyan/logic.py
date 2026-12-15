@@ -54,6 +54,12 @@ def main(parser: ArgumentParser) -> None:
     elif args.remove_encrypted:
       app.remove_encrypted_extensions()
 
+    # must run before injection, since common deps are resolved during inject
+    if args.substrate_only:
+      app.executable.common = {
+        "substrate.": app.executable.common["substrate."]
+      }
+
     if args.f is not None:
       app.inject_all_extensions(
         args.f, tmpdir, args.inject_to_path, args.inject_all

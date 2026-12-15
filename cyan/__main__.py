@@ -96,6 +96,10 @@ def main() -> None:
     "-a", "--inject-all", action="store_true",
     help="also inject dylibs into all app extensions (PlugIns and Extensions)"
   )
+  parser.add_argument(
+    "-j", "--substrate-only", action="store_true",
+    help="only auto-inject CydiaSubstrate (skip Orion/Cephei auto-injection)"
+  )
 
   parser.add_argument(
     "-c", "--compress", metavar="level", type=int, default=6,
