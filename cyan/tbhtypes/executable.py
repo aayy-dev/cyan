@@ -97,7 +97,10 @@ class Executable:
               f"{dep} -> {info['path']}"
             )
 
-  def fix_dependencies(self, tweaks: dict[str, str]) -> None:
+  def fix_dependencies(
+      self, tweaks: dict[str, str], inject_to_path: bool = False
+  ) -> None:
+    base = "@executable_path" if inject_to_path else "@rpath"
     for dep in self.get_dependencies():
       for cname in tweaks:
         if cname in dep:
@@ -105,9 +108,9 @@ class Executable:
           if cname.endswith(".framework"):
             # nah, not gonna parse the plist,
             # i've never seen a framework with a "mismatched" name
-            npath = f"@rpath/{cname}/{cname[:-10]}"
+            npath = f"{base}/{cname}/{cname[:-10]}"
           else:
-            npath = f"@rpath/{cname}"
+            npath = f"{base}/{cname}"
 
           if dep != npath:
             self.change_dependency(dep, npath)
