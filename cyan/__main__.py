@@ -100,6 +100,10 @@ def main() -> None:
     "-j", "--substrate-only", action="store_true",
     help="only auto-inject CydiaSubstrate (skip Orion/Cephei auto-injection)"
   )
+  parser.add_argument(
+    "-gl", "--ios26", action="store_true",
+    help="force Liquid Glass: set build target and SDK metadata to iOS 26"
+  )
 
   parser.add_argument(
     "-c", "--compress", metavar="level", type=int, default=6,
