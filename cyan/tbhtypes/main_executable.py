@@ -163,6 +163,17 @@ class MainExecutable(Executable):
       self.path
     ]).returncode == 0
 
+  @staticmethod
+  def in_frameworks(cmd: str) -> Optional[str]:
+    """What a load command names in the app's Frameworks folder, if it does.
+    The main program can say that in three ways."""
+    for start in (
+        "@rpath/", "@executable_path/Frameworks/", "@loader_path/Frameworks/"
+    ):
+      if cmd.startswith(start):
+        return cmd[len(start):]
+    return None
+
   def loads_already(self, cmd: str) -> bool:
     """Whether the app has this load command from an earlier injection.
 
@@ -172,18 +183,27 @@ class MainExecutable(Executable):
     loaded twice, which no tweak expects.
     """
     name = os.path.basename(cmd)
+    ours = self.in_frameworks(cmd)
     out = subprocess.run(
       [self.otool, "-L", self.path], capture_output=True, text=True
     ).stdout
+    found = False
     # not get_dependencies(): it skips the first one, which is an id only in
     # a library
     for dep in [l.split(" (")[0].strip() for l in out.splitlines()[1:]]:
-      if dep == cmd:
-        print(f"[*] {name} is loaded already, replaced it")
-        return True
-      if dep.startswith("@") and os.path.basename(dep) == name:
+      theirs = self.in_frameworks(dep)
+      if dep == cmd or ours and theirs == ours:
+        found = True
+      elif ours and theirs and theirs.lower() == ours.lower():
+        # a Mac's disk takes both for one file, which now has our name; an
+        # iPhone's doesn't, and wouldn't find the old one
+        self.change_dependency(dep, cmd)
+        found = True
+      elif dep.startswith("@") and os.path.basename(dep).lower() == name.lower():
         sys.exit(f"[!] the app already loads {name} from another place ({dep})")
-    return False
+    if found:
+      print(f"[*] {name} is loaded already, replaced it")
+    return found
 
   def lief_inject(self, cmd: str) -> None:
     if self.loads_already(cmd):
