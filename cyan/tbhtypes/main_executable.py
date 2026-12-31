@@ -163,7 +163,27 @@ class MainExecutable(Executable):
       self.path
     ]).returncode == 0
 
+  def loads_already(self, cmd: str) -> bool:
+    """Whether the app has this load command from an earlier injection.
+
+    Its file was just replaced, so there is nothing left to do. A second
+    command for the same library stops the app at launch since iOS 27
+    ("duplicate linked dylib"). The same library from another place would be
+    loaded twice, which no tweak expects.
+    """
+    name = os.path.basename(cmd)
+    for dep in self.get_dependencies():
+      if dep == cmd:
+        print(f"[*] {name} is loaded already, replaced it")
+        return True
+      if dep.startswith("@") and os.path.basename(dep) == name:
+        sys.exit(f"[!] the app already loads {name} from another place ({dep})")
+    return False
+
   def lief_inject(self, cmd: str) -> None:
+    if self.loads_already(cmd):
+      return
+
     if self.inj is None:  # type: ignore
       try:
         lief.logging.disable()  # type: ignore
@@ -178,6 +198,9 @@ class MainExecutable(Executable):
       sys.exit("[!] couldn't add LC (lief), did you use a valid app?")
 
   def idyl_inject(self, cmd: str) -> None:
+    if self.loads_already(cmd):
+      return
+
     proc = subprocess.run(
       [
         self.idylib, "--weak", "--inplace", "--all-yes",
