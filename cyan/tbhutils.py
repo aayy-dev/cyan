@@ -26,7 +26,12 @@ def validate_inputs(args: Namespace) -> Optional[str]:
   if not os.path.exists(args.i):
     return f"{args.i} does not exist"
 
-  if os.path.exists(args.o):
+  if args.in_place:
+    if not args.i.endswith(".app") or not os.path.isdir(args.i):
+      return "--in-place needs an .app folder"
+    if args.output is not None:
+      return "--in-place changes the input; there is no output"
+  elif os.path.exists(args.o):
     if args.overwrite:
       print(f"[*] {args.o} already exists; overwriting")
     else:
@@ -182,7 +187,10 @@ def extract_deb(deb: str, tweaks: dict[str, str], tmpdir: str) -> None:
 
   # it's not always "data.tar.gz"
   data_tar = glob(f"{t2}/data.*")[0]
-  subprocess.run(["tar", "-xf", data_tar, f"--directory={t2}"])
+  try:
+    subprocess.run(["tar", "-xf", data_tar, f"--directory={t2}"], check=True)
+  except Exception:
+    sys.exit(f"[!] couldn't extract the contents of {os.path.basename(deb)}")
 
   for hi in sum((
       glob(f"{t2}/**/*.dylib", recursive=True),

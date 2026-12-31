@@ -119,6 +119,10 @@ def main() -> None:
     help="overwrite existing files without confirming"
   )
   parser.add_argument(
+    "--in-place", action="store_true",
+    help="change the given .app itself: nothing is copied or packed, links stay links"
+  )
+  parser.add_argument(
     "--no-sign", action="store_true",
     help="inject only; skip ALL signing (including the inject-time ad-hoc "
          "re-sign). output is unsigned and must be signed by another tool "

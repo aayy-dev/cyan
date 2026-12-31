@@ -34,7 +34,13 @@ def main(parser: ArgumentParser) -> None:
   OUTPUT_IS_IPA = args.o.endswith(".ipa") or args.o.endswith(".tipa")
 
   with TemporaryDirectory() as tmpdir, tbhtypes.LeavingCM():
-    app_path = tbhutils.get_app(args.i, tmpdir, INPUT_IS_IPA)
+    if args.in_place:
+      # absolute: nothing after this may depend on the current folder
+      app_path = os.path.realpath(args.i)
+      if not os.path.isfile(f"{app_path}/Info.plist"):
+        sys.exit("[!] no Info.plist, invalid app")
+    else:
+      app_path = tbhutils.get_app(args.i, tmpdir, INPUT_IS_IPA)
     app = tbhtypes.AppBundle(app_path)
 
     if app.executable.is_encrypted():
@@ -111,6 +117,10 @@ def main(parser: ArgumentParser) -> None:
         args.sign_identity, args.provision,
         args.signing_entitlements, args.keychain
       )
+
+    if args.in_place:
+      print(f"[*] changed {args.i} in place")
+      return
 
     # create subdirectories if necessary
     if "/" in args.o:

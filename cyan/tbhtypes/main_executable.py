@@ -66,7 +66,7 @@ class MainExecutable(Executable):
       if bn.endswith(".appex"):
         fpath = f"{PLUGINS_DIR}/{bn}"
         existed = tbhutils.delete_if_exists(fpath, bn)
-        shutil.copytree(path, fpath)
+        shutil.copytree(path, fpath, symlinks=True)
         location = "PlugIns/"
       elif bn.endswith(".dylib"):
         path = shutil.copy2(path, tmpdir)
@@ -92,19 +92,19 @@ class MainExecutable(Executable):
           fpath = f"{self.bundle_path}/{bn}"
           existed = tbhutils.delete_if_exists(fpath, bn)
           self.inj_func(f"@executable_path/{bn}/{bn[:-10]}")
-          shutil.copytree(path, fpath)
+          shutil.copytree(path, fpath, symlinks=True)
           location = "@executable_path/"
         else:
           fpath = f"{FRAMEWORKS_DIR}/{bn}"
           existed = tbhutils.delete_if_exists(fpath, bn)
           self.inj_func(f"@rpath/{bn}/{bn[:-10]}")
-          shutil.copytree(path, fpath)
+          shutil.copytree(path, fpath, symlinks=True)
           location = "Frameworks/"
       else:
         fpath = f"{self.bundle_path}/{bn}"
         existed = tbhutils.delete_if_exists(fpath, bn)
         try:
-          shutil.copytree(path, fpath)
+          shutil.copytree(path, fpath, symlinks=True)
         except NotADirectoryError:
           shutil.copy2(path, self.bundle_path)
         location = "@executable_path/"
