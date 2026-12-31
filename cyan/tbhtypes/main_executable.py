@@ -167,12 +167,17 @@ class MainExecutable(Executable):
     """Whether the app has this load command from an earlier injection.
 
     Its file was just replaced, so there is nothing left to do. A second
-    command for the same library stops the app at launch since iOS 27
+    command for the same library stops the app at launch on iOS 27
     ("duplicate linked dylib"). The same library from another place would be
     loaded twice, which no tweak expects.
     """
     name = os.path.basename(cmd)
-    for dep in self.get_dependencies():
+    out = subprocess.run(
+      [self.otool, "-L", self.path], capture_output=True, text=True
+    ).stdout
+    # not get_dependencies(): it skips the first one, which is an id only in
+    # a library
+    for dep in [l.split(" (")[0].strip() for l in out.splitlines()[1:]]:
       if dep == cmd:
         print(f"[*] {name} is loaded already, replaced it")
         return True
