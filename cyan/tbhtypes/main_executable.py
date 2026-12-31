@@ -202,14 +202,19 @@ class MainExecutable(Executable):
     found = False
     # not get_dependencies(): it skips the first one, which is an id only in
     # a library
-    for dep in [l.split(" (")[0].strip() for l in out.splitlines()[1:]]:
+    deps = [l.split(" (")[0].strip() for l in out.splitlines()[1:]]
+    exact = any(d == cmd or ours and self.in_frameworks(d) == ours for d in deps)
+    for dep in deps:
       theirs = self.in_frameworks(dep)
       if dep == cmd or ours and theirs == ours:
         found = True
       elif ours and theirs and theirs.lower() == ours.lower():
         # a Mac's disk takes both for one file, an iPhone's doesn't. Its
         # extensions may use the app's name too, so that one stays; but a
-        # framework's name is also in its Info.plist
+        # framework's name is also in its Info.plist. An app that loads both
+        # names needs the exact one; the other never worked on an iPhone
+        if exact:
+          continue
         if "/" in ours or self.spelled.setdefault(ours, theirs) != theirs:
           self.change_dependency(dep, cmd)
         found = True
