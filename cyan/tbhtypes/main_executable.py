@@ -18,6 +18,7 @@ class MainExecutable(Executable):
     self.bundle_path = bundle_path
 
     self.inj: Optional = None  # type: ignore
+    self.spelled: dict[str, str] = {}  # our name -> the app's, if only casing differs
 
     if os.path.isfile(self.idylib):
       self.inj_func = self.idyl_inject
@@ -112,6 +113,17 @@ class MainExecutable(Executable):
       if not existed:
         print(f"[*] injected {bn} -> {location}")
 
+    for ours, theirs in self.spelled.items():
+      os.rename(f"{FRAMEWORKS_DIR}/{ours}", f"{FRAMEWORKS_DIR}/{theirs}")
+      for bn in tweaks:
+        name = self.spelled.get(bn, bn)
+        lib = f"{FRAMEWORKS_DIR}/{name}"
+        if bn.endswith(".framework"):
+          lib += f"/{bn[:-10]}"
+        if bn.endswith((".dylib", ".framework")) and os.path.isfile(lib):
+          Executable(lib).change_dependency(f"@rpath/{ours}", f"@rpath/{theirs}")
+      print(f"[*] {ours} is called {theirs} in this app")
+
     # orion has a *weak* dependency to substrate,
     # but will still crash without it. nice !!!!!!!!!!!
     ## edit: actually, maybe this is in case someone uses Internal backend?
@@ -195,9 +207,11 @@ class MainExecutable(Executable):
       if dep == cmd or ours and theirs == ours:
         found = True
       elif ours and theirs and theirs.lower() == ours.lower():
-        # a Mac's disk takes both for one file, which now has our name; an
-        # iPhone's doesn't, and wouldn't find the old one
-        self.change_dependency(dep, cmd)
+        # a Mac's disk takes both for one file, an iPhone's doesn't. Its
+        # extensions may use the app's name too, so that one stays; but a
+        # framework's name is also in its Info.plist
+        if "/" in ours or self.spelled.setdefault(ours, theirs) != theirs:
+          self.change_dependency(dep, cmd)
         found = True
       elif dep.startswith("@") and os.path.basename(dep).lower() == name.lower():
         sys.exit(f"[!] the app already loads {name} from another place ({dep})")
